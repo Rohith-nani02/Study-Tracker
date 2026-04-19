@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Study System</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #020617;
+    color: #e2e8f0;
+    padding: 20px;
+}
+
+h1 {
+    text-align: center;
+    color: #38bdf8;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+button {
+    margin-top: 8px;
+    padding: 10px;
+    width: 100%;
+    background: #38bdf8;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.day-box {
+    background: #020617;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+.progress-bar {
+    height: 20px;
+    background: #334155;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+.progress-fill {
+    height: 100%;
+    background: #22c55e;
+    width: 0%;
+}
+
+.phase {
+    color: #facc15;
+    font-size: 13px;
+}
+
+.timer {
+    text-align: center;
+    font-size: 24px;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🚀 Ultimate Study System</h1>
+
+<div class="container">
+
+<label>Days:</label>
+<input type="number" id="days" value="20">
+
+<button onclick="generate()">Generate Plan</button>
+<button onclick="resetAll()">Reset</button>
+<button onclick="exportReport()">Export Report</button>
+
+<div class="progress-bar">
+    <div class="progress-fill" id="progressFill"></div>
+</div>
+<p id="progressText">Progress: 0%</p>
+
+<div class="timer" id="timer">25:00</div>
+<button onclick="startTimer()">Start Pomodoro</button>
+
+<canvas id="graph" width="900" height="200" style="margin-top:20px;background:#020617;"></canvas>
+
+<div id="plan"></div>
+
+</div>
+
+<script>
+
+// SUBJECTS + TOPICS (Weak subject boosted)
+const subjects = {
+    "P&S": ["Probability","Distributions","Bayes","Random Variables","Mean","Variance"],
+    "DBMS": ["ER Model","Normalization","SQL","Transactions","Indexing"],
+    "OS": ["Processes","Scheduling","Deadlocks","Memory","Paging"],
+    "SE": ["SDLC","Models","Testing","Agile"],
+    "BE": ["Logic Gates","Boolean Algebra","Flip-Flops","Circuits"],
+    "DTI": ["Basics","Innovation","Case Studies"]
+};
+
+function getPhase(day, total) {
+    if (day <= total * 0.5) return "📘 Learning";
+    else if (day <= total * 0.8) return "📝 Practice";
+    else return "⚡ Revision";
+}
+
+function generate() {
+    let days = document.getElementById("days").value;
+    let planDiv = document.getElementById("plan");
+    planDiv.innerHTML = "";
+
+    let topics = [];
+
+    for (let sub in subjects) {
+        subjects[sub].forEach(t => {
+            topics.push({sub, topic: t});
+            if (sub === "P&S") topics.push({sub, topic: t}); // boost weak subject
+        });
+    }
+
+    for (let i = 1; i <= days; i++) {
+        let box = document.createElement("div");
+        box.className = "day-box";
+
+        let html = `<h3>Day ${i} <span class="phase">(${getPhase(i, days)})</span></h3>
+        <label><input type="checkbox" onchange="save('day${i}',this.checked)"> ✅ Day Done</label>`;
+
+        for (let j = 0; j < 2; j++) {
+            let item = topics[(i*2+j)%topics.length];
+            let key = `d${i}t${j}`;
+            let checked = localStorage.getItem(key) === "true" ? "checked" : "";
+
+            html += `<label>
+            <input type="checkbox" ${checked} onchange="save('${key}',this.checked)">
+            📘 ${item.sub} - ${item.topic}
+            </label>`;
+        }
+
+        box.innerHTML = html;
+        planDiv.appendChild(box);
+    }
+
+    updateProgress();
+    drawGraph();
+}
+
+function save(key, val) {
+    localStorage.setItem(key, val);
+    updateProgress();
+    drawGraph();
+}
+
+function updateProgress() {
+    let total = document.querySelectorAll("input[type='checkbox']").length;
+    let checked = document.querySelectorAll("input[type='checkbox']:checked").length;
+
+    let percent = total ? Math.floor((checked/total)*100) : 0;
+
+    document.getElementById("progressFill").style.width = percent+"%";
+    document.getElementById("progressText").innerText = "Progress: "+percent+"%";
+}
+
+// TIMER
+let time = 1500;
+function startTimer() {
+    let interval = setInterval(()=>{
+        let m = Math.floor(time/60);
+        let s = time%60;
+        document.getElementById("timer").innerText =
+            `${m}:${s<10?"0":""}${s}`;
+        time--;
+        if(time<0) clearInterval(interval);
+    },1000);
+}
+
+// GRAPH
+function drawGraph() {
+    let canvas = document.getElementById("graph");
+    let ctx = canvas.getContext("2d");
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    let days = document.getElementById("days").value;
+
+    for (let i = 1; i <= days; i++) {
+        let val = localStorage.getItem("day"+i) === "true" ? 100 : 20;
+        ctx.fillRect(i*40, 200-val, 20, val);
+    }
+}
+
+// EXPORT
+function exportReport() {
+    let data = "Study Progress Report\n\n";
+
+    for (let key in localStorage) {
+        data += key + " : " + localStorage.getItem(key) + "\n";
+    }
+
+    let blob = new Blob([data], {type: "text/plain"});
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "report.txt";
+    a.click();
+}
+
+function resetAll() {
+    localStorage.clear();
+    location.reload();
+}
+
+</script>
+
+</body>
+</html>
